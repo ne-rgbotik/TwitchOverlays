@@ -55,7 +55,7 @@
     }
     .stage.show { opacity:1; }
     .scene {
-      display:flex; flex-direction:column; align-items:center; gap:26px;
+      display:flex; flex-direction:column; align-items:center; gap:30px;
       perspective:1000px;
     }
     .coin-rig {
@@ -66,17 +66,17 @@
 
     /* Тень под монетой */
     .shadow {
-      position:absolute; bottom:-36px; left:50%;
-      width:140px; height:22px; margin-left:-70px;
+      position:absolute; bottom:-12px; left:50%;
+      width:148px; height:23px; margin-left:-74px;
       border-radius:50%;
-      background:radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, rgba(0,0,0,.22) 45%, rgba(0,0,0,0) 72%);
+      background:radial-gradient(ellipse at center, rgba(0,0,0,.62) 0%, rgba(0,0,0,.28) 42%, rgba(0,0,0,0) 72%);
       filter:blur(5px);
-      transform:scale(.95);
-      opacity:.55;
+      transform:scale(1);
+      opacity:.6;
       pointer-events:none;
     }
     .stage.show .shadow.anim {
-      animation:shadowBounce 2.3s cubic-bezier(.22,.8,.28,1) forwards;
+      animation:shadowBounce 2.3s linear forwards;
     }
 
     /* 3D-монета */
@@ -84,22 +84,26 @@
       width:200px; height:200px;
       position:relative;
       transform-style:preserve-3d;
-      transform:rotateX(0deg) rotateY(0deg);
+      transform:rotateX(0deg) rotateY(0deg) rotateZ(0deg);
     }
     .coin.anim {
-      animation:flipSomersault 2.3s cubic-bezier(.22,.8,.28,1) forwards;
+      animation:flipSomersault 2.3s linear forwards;
     }
 
-    /* Толщина (гурт) монеты из 8 слоёв */
-    .edge {
-      position:absolute; inset:0; border-radius:50%;
-      background:#9e7114;
-      box-shadow:inset 0 0 0 2px rgba(255,235,160,.25);
+    /* Объёмный гурт: 48 боковых граней между аверсом и реверсом */
+    .rim {
+      position:absolute; inset:0;
+      transform-style:preserve-3d;
       pointer-events:none;
     }
-    .coin.is-back .edge {
-      background:#4c2b9e;
-      box-shadow:inset 0 0 0 2px rgba(220,200,255,.25);
+    .rim-piece {
+      position:absolute; display:block; overflow:hidden;
+      border-radius:1px; pointer-events:none;
+      background:
+        linear-gradient(180deg, rgba(40,22,2,.9) 0%, rgba(255,235,150,.32) 22%, rgba(255,255,255,.52) 50%, rgba(255,204,88,.22) 76%, rgba(36,19,0,.92) 100%),
+        repeating-linear-gradient(90deg, rgba(50,29,0,.55) 0 1px, rgba(255,255,255,.24) 1px 2px, rgba(0,0,0,.16) 2px 3px, rgba(255,233,160,.2) 3px 4px),
+        #b9821c;
+      box-shadow:inset 0 0 2px rgba(0,0,0,.6);
     }
 
     /* Лицевая и обратная стороны */
@@ -109,37 +113,48 @@
       -webkit-backface-visibility:hidden;
       display:grid; place-items:center; overflow:hidden;
       box-shadow:
-        inset 0 0 0 4px rgba(255,255,255,.32),
-        inset 0 0 20px rgba(0,0,0,.35);
+        inset 0 0 0 4px rgba(255,255,255,.34),
+        inset 0 0 18px rgba(0,0,0,.4);
+    }
+    .face::before {
+      content:""; position:absolute; inset:7px; border-radius:50%;
+      border:1px solid rgba(255,255,255,.22);
+      box-shadow:inset 0 0 14px rgba(0,0,0,.26);
+      pointer-events:none;
     }
     .face svg {
       backface-visibility:hidden;
       -webkit-backface-visibility:hidden;
+      position:relative; z-index:1;
+      filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));
     }
     .front {
-      transform:translateZ(7px);
+      transform:translateZ(8px);
       background:
-        radial-gradient(circle at 30% 24%, rgba(255,255,255,.72) 0%, transparent 40%),
+        radial-gradient(circle at 32% 24%, rgba(255,255,255,.86) 0%, rgba(255,255,255,.18) 28%, transparent 48%),
+        radial-gradient(circle at 70% 78%, rgba(77,40,0,.55) 0%, transparent 56%),
         conic-gradient(from 135deg, #fce38a, #d19617, #fff4bd, #a9710b, #fce38a);
       color:#261600;
     }
     .back {
-      transform:rotateX(180deg) translateZ(7px);
+      transform:rotateX(180deg) translateZ(8px);
       background:
-        radial-gradient(circle at 30% 24%, rgba(255,255,255,.58) 0%, transparent 40%),
+        radial-gradient(circle at 32% 24%, rgba(255,255,255,.82) 0%, rgba(255,255,255,.18) 28%, transparent 48%),
+        radial-gradient(circle at 70% 78%, rgba(25,9,66,.6) 0%, transparent 56%),
         conic-gradient(from 135deg, #c4b5fd, #7c3aed, #ede9fe, #4c1d95, #c4b5fd);
       color:#fff;
     }
 
-    /* Блик */
+    /* Короткий металлический блик */
     .sheen {
       position:absolute; inset:-40%;
-      background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,.5) 50%, transparent 60%);
-      transform:translateX(-85%) rotate(14deg);
+      background:linear-gradient(110deg, transparent 43%, rgba(255,255,255,.58) 50%, transparent 57%);
+      transform:translateX(-120%) rotate(14deg);
+      opacity:0;
       pointer-events:none;
     }
     .coin.anim .sheen {
-      animation:sheenMove 2.3s ease-out forwards;
+      animation:sheenMove .55s cubic-bezier(.3,.45,.4,1) .78s both;
     }
 
     /* Плашка результата */
@@ -154,45 +169,51 @@
     }
     .stage.done .banner { opacity:1; transform:translateY(0) scale(1); }
 
-    /* Кувырок по оси X (сальто вперёд) с пружинистым покачиванием в конце */
+    /* Кувырок по оси X (сальто вперёд), отскок и пружинистое затухание */
     @keyframes flipSomersault {
       0% {
-        transform:translateY(160px) scale(.72) rotateX(0deg) rotateZ(-6deg);
+        transform:translateY(28px) scale(.86) rotateX(0deg) rotateY(-7deg) rotateZ(-5deg);
+        animation-timing-function:cubic-bezier(.2,.55,.3,1);
       }
-      30% {
-        transform:translateY(-150px) scale(1.08) rotateX(540deg) rotateZ(5deg);
+      42% {
+        transform:translateY(-112px) scale(1.07) rotateX(calc(var(--end-x, 1440deg) * .46)) rotateY(7deg) rotateZ(4deg);
+        animation-timing-function:cubic-bezier(.36,0,.7,.55);
       }
-      58% {
-        transform:translateY(-60px) scale(1.02) rotateX(1080deg) rotateZ(-3deg);
+      72% {
+        transform:translateY(0) scale(1) rotateX(var(--end-x, 1440deg)) rotateY(0deg) rotateZ(0deg);
+        animation-timing-function:cubic-bezier(.2,.7,.3,1);
       }
-      76% {
-        transform:translateY(14px) scale(.97) rotateX(calc(var(--end-x, 1440deg) + 28deg)) rotateZ(2deg);
+      78% {
+        transform:translateY(-16px) scale(1.015) rotateX(calc(var(--end-x, 1440deg) + 24deg)) rotateY(-3deg) rotateZ(1.5deg);
+        animation-timing-function:cubic-bezier(.36,0,.7,.55);
       }
-      85% {
-        transform:translateY(-14px) scale(1.02) rotateX(calc(var(--end-x, 1440deg) - 16deg)) rotateZ(-1deg);
+      86% {
+        transform:translateY(3px) scale(.992) rotateX(calc(var(--end-x, 1440deg) - 12deg)) rotateY(2deg) rotateZ(-.8deg);
+        animation-timing-function:cubic-bezier(.25,.7,.35,1);
       }
       93% {
-        transform:translateY(4px) scale(.99) rotateX(calc(var(--end-x, 1440deg) + 7deg)) rotateZ(0.5deg);
+        transform:translateY(-4px) scale(1.004) rotateX(calc(var(--end-x, 1440deg) + 5deg)) rotateY(-1deg) rotateZ(.4deg);
+        animation-timing-function:cubic-bezier(.4,0,.7,.6);
       }
       100% {
-        transform:translateY(0) scale(1) rotateX(var(--end-x, 1440deg)) rotateZ(0deg);
+        transform:translateY(0) scale(1) rotateX(var(--end-x, 1440deg)) rotateY(0deg) rotateZ(0deg);
       }
     }
 
     @keyframes shadowBounce {
-      0%   { transform:scale(.55); opacity:.22; }
-      30%  { transform:scale(.26); opacity:.09; }
-      58%  { transform:scale(.58); opacity:.26; }
-      76%  { transform:scale(1.12); opacity:.68; }
-      85%  { transform:scale(.82); opacity:.42; }
-      93%  { transform:scale(1.03); opacity:.58; }
-      100% { transform:scale(.95); opacity:.55; }
+      0%   { transform:scale(.72); opacity:.3; animation-timing-function:cubic-bezier(.2,.6,.3,1); }
+      42%  { transform:scale(.28); opacity:.07; animation-timing-function:cubic-bezier(.36,0,.7,.55); }
+      72%  { transform:scale(1.14); opacity:.72; animation-timing-function:cubic-bezier(.2,.7,.3,1); }
+      78%  { transform:scale(.82); opacity:.4; animation-timing-function:cubic-bezier(.36,0,.7,.55); }
+      86%  { transform:scale(1.06); opacity:.64; animation-timing-function:cubic-bezier(.2,.7,.3,1); }
+      93%  { transform:scale(.95); opacity:.52; animation-timing-function:cubic-bezier(.36,0,.65,.55); }
+      100% { transform:scale(1); opacity:.6; }
     }
 
     @keyframes sheenMove {
-      0%   { transform:translateX(-85%) rotate(14deg); }
-      75%  { transform:translateX(85%) rotate(14deg); }
-      100% { transform:translateX(95%) rotate(14deg); }
+      0%   { transform:translateX(-120%) rotate(14deg); opacity:0; }
+      16%  { opacity:1; }
+      100% { transform:translateX(120%) rotate(14deg); opacity:0; }
     }
   </style>
 </head>
@@ -224,14 +245,8 @@
       <div class="coin-rig">
         <div class="shadow" id="shadow"></div>
         <div class="coin" id="coin">
-          <!-- Слои толщины монеты (гурт) -->
-          <div class="edge" style="transform:translateZ(-6px)"></div>
-          <div class="edge" style="transform:translateZ(-4px)"></div>
-          <div class="edge" style="transform:translateZ(-2px)"></div>
-          <div class="edge" style="transform:translateZ(0px)"></div>
-          <div class="edge" style="transform:translateZ(2px)"></div>
-          <div class="edge" style="transform:translateZ(4px)"></div>
-          <div class="edge" style="transform:translateZ(6px)"></div>
+          <!-- Объёмный гурт (боковые грани строятся скриптом) -->
+          <div class="rim" id="rim" aria-hidden="true"></div>
 
           <div class="face front">
             <div class="sheen"></div>
@@ -262,7 +277,31 @@
     const coin = document.getElementById("coin");
     const shadow = document.getElementById("shadow");
     const banner = document.getElementById("banner");
-    let hideTimer = null, landTimer = null;
+    let hideTimer = null, landTimer = null, landSoundTimer = null;
+    let audioCtx = null;
+
+    /* Настоящий цилиндрический гурт: 48 боковых граней между аверсом и реверсом */
+    const rimEl = document.getElementById("rim");
+    if (rimEl) {
+      const count = 48, radius = 100, thickness = 16;
+      const pieceW = 2 * radius * Math.sin(Math.PI / count) + 0.7;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const deg = (i / count) * 360;
+        const lit = 0.5 + 0.5 * Math.cos(a + Math.PI * 0.75);
+        const piece = document.createElement("span");
+        piece.className = "rim-piece";
+        piece.style.width = pieceW.toFixed(2) + "px";
+        piece.style.height = thickness + "px";
+        piece.style.left = (100 - pieceW / 2).toFixed(2) + "px";
+        piece.style.top = (100 - thickness / 2) + "px";
+        piece.style.transform =
+          `translate3d(${(Math.cos(a) * radius).toFixed(2)}px, ${(Math.sin(a) * radius).toFixed(2)}px, 0)` +
+          ` rotateZ(${(deg + 90).toFixed(2)}deg) rotateX(90deg)`;
+        piece.style.backgroundColor = `hsl(42, 82%, ${Math.round(34 + lit * 30)}%)`;
+        rimEl.appendChild(piece);
+      }
+    }
 
     function rand50() {
       const buf = new Uint32Array(1);
@@ -270,20 +309,49 @@
       return (buf[0] & 1) === 0;
     }
 
+    /* Общий AudioContext; ошибки и блокировка автозапуска не ломают оверлей */
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtor) return null;
+          audioCtx = new AudioCtor();
+        }
+        if (audioCtx.state === "suspended") {
+          const resumed = audioCtx.resume();
+          if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+        }
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
     function playSound(type) {
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = type === "toss" ? "sine" : "triangle";
-        osc.frequency.setValueAtTime(type === "toss" ? 1280 : 620, now);
-        osc.frequency.exponentialRampToValueAtTime(type === "toss" ? 1680 : 920, now + 0.14);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(now); osc.stop(now + 0.24);
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + 0.01;
+        const addTone = (freq, wave, peak, dur, endFreq) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur * 0.85);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(peak, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + dur + 0.04);
+        };
+        if (type === "toss") {
+          addTone(260, "sine", 0.035, 0.28, 640);
+        } else {
+          addTone(140, "sine", 0.065, 0.16, 72);
+          addTone(1040, "triangle", 0.045, 0.28);
+          addTone(1560, "sine", 0.025, 0.36);
+          addTone(2340, "sine", 0.012, 0.22);
+        }
       } catch {}
     }
 
@@ -307,6 +375,7 @@
     function triggerFlip(aLabel = "ОРЁЛ", bLabel = "РЕШКА") {
       clearTimeout(hideTimer);
       clearTimeout(landTimer);
+      clearTimeout(landSoundTimer);
 
       document.getElementById("fTxt").textContent = aLabel;
       document.getElementById("bTxt").textContent = bLabel;
@@ -328,11 +397,11 @@
       coin.classList.add("anim");
       shadow.classList.add("anim");
       playSound("toss");
+      landSoundTimer = setTimeout(() => playSound("land"), 1656);
 
       landTimer = setTimeout(() => {
         banner.textContent = resultLabel;
         stage.classList.add("done");
-        playSound("land");
       }, 2300);
 
       const holdSec = Math.max(1, Number(params.get("sec") || 4));
@@ -428,4 +497,3 @@
   </script>
 </body>
 </html>
-
