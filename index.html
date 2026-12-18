@@ -10,7 +10,7 @@
     html,body { margin:0; height:100%; font-family:system-ui,-apple-system,sans-serif; color:var(--txt); }
 
     /* Режим панели модератора */
-    body.panel { background:var(--bg); padding:16px; display:flex; justify-content:center; }
+    html.panel-mode, body.panel { background:var(--bg); padding:16px; display:flex; justify-content:center; }
     .wrap { width:100%; max-width:460px; display:flex; flex-direction:column; gap:10px; }
     .row { display:flex; gap:8px; }
     input,button { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; }
@@ -26,7 +26,13 @@
     .hint { font-size:12px; color:var(--muted); }
 
     /* Режим оверлея OBS */
-    body.overlay { background:transparent !important; overflow:hidden; display:grid; place-items:center; }
+    html.overlay-mode, html.overlay-mode body, body.overlay {
+      background:transparent !important;
+      background-color:transparent !important;
+      overflow:hidden;
+      display:grid;
+      place-items:center;
+    }
     .stage { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .25s ease; }
     .stage.show { opacity:1; }
     .box { display:flex; flex-direction:column; align-items:center; gap:16px; perspective:900px; }
@@ -38,7 +44,6 @@
     }
     .front { background:radial-gradient(circle at 30% 25%, #fff2a6, #d9a426 68%, #8f630a); color:#241700; }
     .back  { background:radial-gradient(circle at 30% 25%, #e2d4ff, #8b5cf6 70%, #452396); color:#fff; transform:rotateY(180deg); }
-    .label { font-weight:800; font-size:22px; letter-spacing:.06em; text-transform:uppercase; }
     .banner {
       padding:8px 18px; border-radius:999px; background:rgba(14,14,18,.88); border:1px solid rgba(255,255,255,.18);
       font-size:24px; font-weight:800; letter-spacing:.05em; transform:translateY(10px); opacity:0; transition:all .25s ease;
@@ -77,6 +82,7 @@ function beep(land = false) {
 }
 
 if (isOverlay) {
+  document.documentElement.classList.add("overlay-mode");
   document.body.className = "overlay";
   document.body.innerHTML = `
     <div class="stage" id="stage">
@@ -90,7 +96,7 @@ if (isOverlay) {
     </div>`;
 
   const channel = (params.get("channel") || "").toLowerCase().replace(/^#/, "");
-  const cmd = (params.get("cmd") || "!coin").toLowerCase();
+  const cmd = (params.get("cmd") || "!монетка").toLowerCase();
   const mods = new Set((params.get("mods") || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean));
   const hideSec = Math.max(1, Number(params.get("sec") || 4));
   const stage = document.getElementById("stage");
@@ -151,12 +157,13 @@ if (isOverlay) {
     };
   }
 } else {
+  document.documentElement.classList.add("panel-mode");
   document.body.className = "panel";
   document.body.innerHTML = `
     <div class="wrap">
       <div class="row">
         <input id="ch" placeholder="Канал стримера (без #)" value="${params.get("channel") || ""}" />
-        <input id="cmd" placeholder="Команда" value="${params.get("cmd") || "!coin"}" style="max-width:110px" />
+        <input id="cmd" placeholder="Команда" value="${params.get("cmd") || "!монетка"}" style="max-width:120px" />
       </div>
       <div class="row">
         <input id="a" value="ОРЁЛ" />
@@ -167,7 +174,7 @@ if (isOverlay) {
         <button class="primary" id="copyCmd" style="flex:1">Скопировать команду в чат</button>
         <button id="testBtn">Тест</button>
       </div>
-      <div class="hint">Стример пишет/разрешает команду модераторам: в чате можно указать варианты через слэш, например <code>!coin ДА/НЕТ</code>.</div>
+      <div class="hint">В чате можно писать просто <code>!монетка</code> или с вариантами: <code>!монетка ДА/НЕТ</code>.</div>
       <div class="log" id="log"><div>Готово. Укажи канал стримера и скопируй ссылку ниже.</div></div>
       <div class="spoiler" id="spoiler" title="Нажми, чтобы скопировать">
         <div class="url" id="obsUrl"></div>
@@ -184,7 +191,7 @@ if (isOverlay) {
     u.search = "";
     u.searchParams.set("view", "overlay");
     if (chEl.value.trim()) u.searchParams.set("channel", chEl.value.trim().toLowerCase());
-    if (cmdEl.value.trim() && cmdEl.value.trim() !== "!coin") u.searchParams.set("cmd", cmdEl.value.trim());
+    if (cmdEl.value.trim() && cmdEl.value.trim() !== "!монетка") u.searchParams.set("cmd", cmdEl.value.trim());
     if (secEl.value && Number(secEl.value) !== 4) u.searchParams.set("sec", String(Number(secEl.value)));
     if (test) u.searchParams.set("test", "1");
     return u.toString();
@@ -195,7 +202,9 @@ if (isOverlay) {
   refresh();
 
   document.getElementById("copyCmd").onclick = async () => {
-    const txt = `${cmdEl.value.trim() || "!coin"} ${aEl.value.trim() || "ОРЁЛ"}/${bEl.value.trim() || "РЕШКА"}`;
+    const baseCmd = cmdEl.value.trim() || "!монетка";
+    const a = aEl.value.trim(), b = bEl.value.trim();
+    const txt = (a && b && (a !== "ОРЁЛ" || b !== "РЕШКА")) ? `${baseCmd} ${a}/${b}` : baseCmd;
     await navigator.clipboard.writeText(txt);
     logEl.insertAdjacentHTML("afterbegin", `<div>Скопировано в чат: <b>${txt}</b></div>`);
   };
