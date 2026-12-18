@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Coin Overlay — Twitch Mod</title>
+  <style>
+    :root { --bg:#121214; --card:#1a1a1f; --line:#2c2c35; --txt:#ececf1; --muted:#9a9aa6; --acc:#b4ff39; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; font-family:system-ui,-apple-system,sans-serif; color:var(--txt); }
+
+    /* Режим панели модератора */
+    body.panel { background:var(--bg); padding:16px; display:flex; justify-content:center; }
+    .wrap { width:100%; max-width:460px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; gap:8px; }
+    input,button { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; }
+    input { flex:1; min-width:0; }
+    button { cursor:pointer; }
+    button.primary { background:var(--acc); color:#111; border-color:var(--acc); font-weight:700; }
+    .log { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; color:var(--muted); min-height:92px; }
+    .log div { margin:2px 0; }
+    .spoiler { position:relative; user-select:none; cursor:pointer; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12px; overflow:hidden; }
+    .spoiler .url { filter:blur(6px); transition:filter .2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .spoiler:hover .url { filter:blur(3px); }
+    .spoiler .tag { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:#272730; padding:2px 7px; border-radius:6px; font-size:11px; color:var(--acc); }
+    .hint { font-size:12px; color:var(--muted); }
+
+    /* Режим оверлея OBS */
+    body.overlay { background:transparent !important; overflow:hidden; display:grid; place-items:center; }
+    .stage { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .25s ease; }
+    .stage.show { opacity:1; }
+    .box { display:flex; flex-direction:column; align-items:center; gap:16px; perspective:900px; }
+    .coin { width:190px; height:190px; position:relative; transform-style:preserve-3d; }
+    .coin.flip { animation:toss 2.2s cubic-bezier(.22,.82,.26,1) forwards; }
+    .face {
+      position:absolute; inset:0; border-radius:50%; backface-visibility:hidden;
+      display:grid; place-items:center; box-shadow:0 16px 40px rgba(0,0,0,.45), inset 0 0 0 8px rgba(255,255,255,.22);
+    }
+    .front { background:radial-gradient(circle at 30% 25%, #fff2a6, #d9a426 68%, #8f630a); color:#241700; }
+    .back  { background:radial-gradient(circle at 30% 25%, #e2d4ff, #8b5cf6 70%, #452396); color:#fff; transform:rotateY(180deg); }
+    .label { font-weight:800; font-size:22px; letter-spacing:.06em; text-transform:uppercase; }
+    .banner {
+      padding:8px 18px; border-radius:999px; background:rgba(14,14,18,.88); border:1px solid rgba(255,255,255,.18);
+      font-size:24px; font-weight:800; letter-spacing:.05em; transform:translateY(10px); opacity:0; transition:all .25s ease;
+    }
+    .stage.done .banner { opacity:1; transform:translateY(0); }
+    @keyframes toss {
+      0%   { transform:translateY(160px) scale(.6) rotateY(0deg); }
+      45%  { transform:translateY(-110px) scale(1.08) rotateY(1080deg); }
+      100% { transform:translateY(0) scale(1) rotateY(var(--end-rot, 1800deg)); }
+    }
+  </style>
+</head>
+<body>
+<script>
+const params = new URLSearchParams(location.search);
+const isOverlay = params.get("view") === "overlay";
+
+function rand50() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return (buf[0] & 1) === 0;
+}
+
+function beep(land = false) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = land ? 520 : 1240;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (land ? 0.25 : 0.08));
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + (land ? 0.26 : 0.09));
+  } catch {}
+}
+
+if (isOverlay) {
+  document.body.className = "overlay";
+  document.body.innerHTML = `
+    <div class="stage" id="stage">
+      <div class="box">
+        <div class="coin" id="coin">
+          <div class="face front"><svg width="160" height="160" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="3" opacity=".45"/><text x="50" y="57" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor" id="fTxt">ОРЁЛ</text></svg></div>
+          <div class="face back"><svg width="160" height="160" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="3" opacity=".45"/><text x="50" y="57" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor" id="bTxt">РЕШКА</text></svg></div>
+        </div>
+        <div class="banner" id="banner"></div>
+      </div>
+    </div>`;
+
+  const channel = (params.get("channel") || "").toLowerCase().replace(/^#/, "");
+  const cmd = (params.get("cmd") || "!coin").toLowerCase();
+  const mods = new Set((params.get("mods") || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean));
+  const hideSec = Math.max(1, Number(params.get("sec") || 4));
+  const stage = document.getElementById("stage");
+  const coin = document.getElementById("coin");
+  const banner = document.getElementById("banner");
+  let hideTimer = null;
+
+  function triggerFlip(aLabel = "ОРЁЛ", bLabel = "РЕШКА") {
+    clearTimeout(hideTimer);
+    document.getElementById("fTxt").textContent = aLabel;
+    document.getElementById("bTxt").textContent = bLabel;
+    const isFront = rand50();
+    const turns = 5 * 360 + (isFront ? 0 : 180);
+    coin.style.setProperty("--end-rot", turns + "deg");
+    stage.classList.remove("done");
+    coin.classList.remove("flip");
+    void coin.offsetWidth;
+    stage.classList.add("show");
+    coin.classList.add("flip");
+    beep(false);
+
+    setTimeout(() => {
+      banner.textContent = isFront ? aLabel : bLabel;
+      stage.classList.add("done");
+      beep(true);
+    }, 2200);
+
+    hideTimer = setTimeout(() => stage.classList.remove("show", "done"), hideSec * 1000 + 2200);
+  }
+
+  if (params.get("test") === "1") setTimeout(() => triggerFlip(), 400);
+
+  if (channel) {
+    const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
+    ws.onopen = () => {
+      ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
+      ws.send("NICK justinfan" + Math.floor(10000 + Math.random() * 89999));
+      ws.send("JOIN #" + channel);
+    };
+    ws.onmessage = (e) => {
+      for (const line of e.data.split("\r\n")) {
+        if (!line) continue;
+        if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+        const m = line.match(/^@([^\s]+) :([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/);
+        if (!m) continue;
+        const tags = Object.fromEntries(m[1].split(";").map(p => p.split("=")));
+        const user = m[2].toLowerCase();
+        const text = m[3].trim();
+        const allowed = tags.mod === "1" || user === channel || (tags.badges || "").includes("broadcaster") || mods.has(user);
+        if (!allowed) continue;
+        const low = text.toLowerCase();
+        if (low === cmd || low.startsWith(cmd + " ")) {
+          const arg = text.slice(cmd.length).trim();
+          const [a, b] = arg.includes("/") ? arg.split("/").map(s => s.trim()) : ["ОРЁЛ", "РЕШКА"];
+          triggerFlip(a || "ОРЁЛ", b || "РЕШКА");
+        }
+      }
+    };
+  }
+} else {
+  document.body.className = "panel";
+  document.body.innerHTML = `
+    <div class="wrap">
+      <div class="row">
+        <input id="ch" placeholder="Канал стримера (без #)" value="${params.get("channel") || ""}" />
+        <input id="cmd" placeholder="Команда" value="${params.get("cmd") || "!coin"}" style="max-width:110px" />
+      </div>
+      <div class="row">
+        <input id="a" value="ОРЁЛ" />
+        <input id="b" value="РЕШКА" />
+        <input id="sec" type="number" min="1" max="20" value="4" style="max-width:74px" />
+      </div>
+      <div class="row">
+        <button class="primary" id="copyCmd" style="flex:1">Скопировать команду в чат</button>
+        <button id="testBtn">Тест</button>
+      </div>
+      <div class="hint">Стример пишет/разрешает команду модераторам: в чате можно указать варианты через слэш, например <code>!coin ДА/НЕТ</code>.</div>
+      <div class="log" id="log"><div>Готово. Укажи канал стримера и скопируй ссылку ниже.</div></div>
+      <div class="spoiler" id="spoiler" title="Нажми, чтобы скопировать">
+        <div class="url" id="obsUrl"></div>
+        <span class="tag" id="tag">СПОЙЛЕР · КОПИРОВАТЬ</span>
+      </div>
+    </div>`;
+
+  const chEl = document.getElementById("ch"), cmdEl = document.getElementById("cmd");
+  const aEl = document.getElementById("a"), bEl = document.getElementById("b"), secEl = document.getElementById("sec");
+  const urlEl = document.getElementById("obsUrl"), tagEl = document.getElementById("tag"), logEl = document.getElementById("log");
+
+  function buildUrl(test = false) {
+    const u = new URL(location.href);
+    u.search = "";
+    u.searchParams.set("view", "overlay");
+    if (chEl.value.trim()) u.searchParams.set("channel", chEl.value.trim().toLowerCase());
+    if (cmdEl.value.trim() && cmdEl.value.trim() !== "!coin") u.searchParams.set("cmd", cmdEl.value.trim());
+    if (secEl.value && Number(secEl.value) !== 4) u.searchParams.set("sec", String(Number(secEl.value)));
+    if (test) u.searchParams.set("test", "1");
+    return u.toString();
+  }
+
+  function refresh() { urlEl.textContent = buildUrl(false); }
+  [chEl, cmdEl, secEl].forEach(el => el.addEventListener("input", refresh));
+  refresh();
+
+  document.getElementById("copyCmd").onclick = async () => {
+    const txt = `${cmdEl.value.trim() || "!coin"} ${aEl.value.trim() || "ОРЁЛ"}/${bEl.value.trim() || "РЕШКА"}`;
+    await navigator.clipboard.writeText(txt);
+    logEl.insertAdjacentHTML("afterbegin", `<div>Скопировано в чат: <b>${txt}</b></div>`);
+  };
+
+  document.getElementById("testBtn").onclick = () => window.open(buildUrl(true), "_blank", "width=420,height=420");
+
+  document.getElementById("spoiler").onclick = async () => {
+    await navigator.clipboard.writeText(buildUrl(false));
+    tagEl.textContent = "СКОПИРОВАНО!";
+    setTimeout(() => tagEl.textContent = "СПОЙЛЕР · КОПИРОВАТЬ", 1400);
+  };
+}
+</script>
+</body>
+</html>
